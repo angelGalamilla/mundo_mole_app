@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mundo Mole – Ventas</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f1ea; color: #2b1d14; }
+  header { background: #5a2a14; color: #fff; padding: 14px 24px; }
+  main { padding: 20px 24px; max-width: 1200px; margin: auto; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 3px #0002; }
+  .kpi b { display: block; font-size: 26px; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 20px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+  .tag { padding: 2px 8px; border-radius: 10px; background: #eee; font-size: 12px; }
+  .nuevo { background: #ffe8b3; } .pagado { background: #c9efcf; } .entregado { background: #cfe3ff; } .cancelado { background: #f3c4c4; }
+  form { display: inline; } button, select { font-size: 13px; }
+</style>
+</head>
+<body>
+<header><h2 style="margin:0">Mundo Mole – Dashboard de ventas</h2></header>
+<main>
+  <div class="kpis">
+    <div class="card kpi">Hoy<b>${{ kpis.hoy[0] }}</b>{{ kpis.hoy[1] }} pedidos</div>
+    <div class="card kpi">Últimos 7 días<b>${{ kpis.semana[0] }}</b>{{ kpis.semana[1] }} pedidos</div>
+    <div class="card kpi">Este mes<b>${{ kpis.mes[0] }}</b>{{ kpis.mes[1] }} pedidos</div>
+    <div class="card kpi">Pendientes de pago<b>{{ pendientes_pago }}</b>pedidos nuevos</div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h3>Ventas por día (14 días)</h3><canvas id="porDia" height="120"></canvas></div>
+    <div class="card"><h3>Por producto</h3>
+      <table>
+        <tr><th>Producto</th><th>Cant.</th><th>Total</th></tr>
+        {% for n, c, s in por_producto %}<tr><td>{{ n }}</td><td>{{ c }}</td><td>${{ s }}</td></tr>
+        {% else %}<tr><td colspan="3">Sin ventas aún</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+
+  {% if humanos %}
+  <div class="card" style="margin-bottom:20px">
+    <h3>💬 Clientes esperando a una persona</h3>
+    <table>
+      {% for h in humanos %}
+      <tr><td><a href="https://wa.me/{{ h.telefono }}" target="_blank">...{{ h.telefono[-4:] }}</a></td>
+      <td>{{ h.actualizado.strftime('%d/%m %H:%M') }}</td>
+      <td><form method="post" action="/admin/conversacion/{{ h.telefono }}/reactivar"><button>Reactivar bot</button></form></td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h3>Pedidos recientes</h3>
+    <table>
+      <tr><th>#</th><th>Fecha</th><th>Cliente (4 díg.)</th><th>Detalle</th><th>Total</th><th>Transferencia</th><th>Entrega</th><th>Estado</th></tr>
+      {% for p in pedidos %}
+      <tr>
+        <td>{{ p.id }}</td>
+        <td>{{ p.fecha.strftime('%d/%m %H:%M') }}</td>
+        <td>{{ p.cliente.id_corto }}</td>
+        <td>{% for i in p.items %}{{ i.cantidad }} {{ i.nombre }}{% if i.mole %} ({{ i.mole }}){% endif %}{% if i.arroz_extra %} +arroz{% endif %}<br>{% endfor %}</td>
+        <td>${{ p.total }}</td>
+        <td>{% if p.pago and p.pago.transferencia %}Sí ${{ p.pago.monto }}{% else %}No{% endif %}</td>
+        <td>{{ p.tipo_entrega or '-' }}{% if p.latitud %}<br><a href="https://www.google.com/maps?q={{ p.latitud }},{{ p.longitud }}" target="_blank">mapa</a>{% endif %}{% if p.notas %}<br>{{ p.notas }}{% endif %}</td>
+        <td>
+          <form method="post" action="/admin/pedido/{{ p.id }}/estado">
+            <select name="estado" onchange="this.form.submit()" class="tag {{ p.estado }}">
+              {% for e in estados %}<option value="{{ e }}" {% if e == p.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
+            </select>
+          </form>
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="8">Sin pedidos aún</td></tr>{% endfor %}
+    </table>
+  </div>
+</main>
+<script>
+  new Chart(document.getElementById('porDia'), {
+    type: 'bar',
+    data: { labels: {{ dias|tojson }}, datasets: [{ label: 'Ventas $', data: {{ montos|tojson }}, backgroundColor: '#8a3b1b' }] },
+    options: { plugins: { legend: { display: false } } }
+  });
+</script>
+</body>
+</html>

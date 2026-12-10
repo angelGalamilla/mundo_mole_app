@@ -1,0 +1,5 @@
+[lint]
+select = ["E4", "E501", "E9", "F", "B"]
+
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Form"]
